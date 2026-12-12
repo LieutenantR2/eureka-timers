@@ -36,6 +36,17 @@ export function formatDurationMinutes(seconds: number): string {
   return hours > 0 ? `${hours}h ${pad(minutes)}m` : `${minutes}m`
 }
 
+/** Like `formatDurationMinutes`, but a day or more is shown in days and hours, e.g. `1d 3h` or `2d`. */
+export function formatDurationDays(seconds: number): string {
+  const totalHours = Math.floor(Math.max(0, seconds) / 3600)
+  if (totalHours < 24) {
+    return formatDurationMinutes(seconds)
+  }
+  const days = Math.floor(totalHours / 24)
+  const hours = totalHours % 24
+  return hours > 0 ? `${days}d ${hours}h` : `${days}d`
+}
+
 /** Local wall-clock time of a Unix timestamp, e.g. `14:32`. */
 export function formatLocalTime(timestamp: number): string {
   return new Date(timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })

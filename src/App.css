@@ -612,8 +612,28 @@
 .timeline-arrow {
   font-size: 1.15rem;
   line-height: 1;
-  letter-spacing: -0.22em;
-  white-space: nowrap;
+}
+
+.timeline-more {
+  display: block;
+  margin: 8px auto 0;
+  padding: 3px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.timeline-more:hover {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+.timeline-more:focus-visible {
+  outline: 2px solid var(--up);
+  outline-offset: 2px;
 }
 
 .timeline-past {

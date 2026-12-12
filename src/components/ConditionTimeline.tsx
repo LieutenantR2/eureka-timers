@@ -1,4 +1,5 @@
-import { formatDurationMinutes, formatLocalTime } from '../format.ts'
+import { useState } from 'react'
+import { formatDurationDays, formatDurationMinutes, formatLocalTime } from '../format.ts'
 import {
   getConditionLabel,
   getConditionTimeline,
@@ -15,7 +16,10 @@ import {
 const VISIBLE_PAST = 1
 /** Past windows loaded, so ones marked "not popped" can be skipped when comparing. */
 const PAST_FOR_COMPARISON = 4
-const UPCOMING = 3
+/** Upcoming windows shown at first, and how many more each "Show more" adds. */
+const UPCOMING_STEP = 3
+/** The most upcoming windows "Show more" goes up to. */
+const UPCOMING_MAX = 15
 /** How far a pop time may fall outside a window and still count as a pop in it, allowing for rough estimates. */
 const POP_MATCH_TOLERANCE_IN_SECONDS = 5 * 60
 
@@ -59,6 +63,8 @@ interface TimelineEntryProps {
   label: EntryLabel
   window: TimeWindow
   comparison: Comparison | null
+  /** When the window is, e.g. `in 38m` or `1h 10m later`. */
+  relativeText: string
   /** The recorded pop time, if the NM popped in this window. */
   poppedHere: number | null
   now: number
@@ -67,9 +73,9 @@ interface TimelineEntryProps {
   onToggleNotPopped?: () => void
 }
 
-/** One arrow per step away from now: ↑ for the last window; ↓, ↓↓, ↓↓↓ for the next ones. */
+/** ↑ for past windows and ↓ for upcoming ones; the description says how many steps away it is. */
 function getStepLabel(direction: 'past' | 'upcoming', distance: number): EntryLabel {
-  const symbol = (direction === 'past' ? '↑' : '↓').repeat(distance)
+  const symbol = direction === 'past' ? '↑' : '↓'
   if (direction === 'past') {
     return { symbol, description: distance === 1 ? 'Last window' : `${distance} windows ago` }
   }
@@ -109,14 +115,20 @@ function getRiskText(window: TimeWindow, comparison: Comparison): string {
     : `If it popped late ${phrase}, it may not be back in time`
 }
 
-function getRelativeText(kind: EntryKind, window: TimeWindow, now: number): string {
+/**
+ * When the window is: relative to now for the past, current and next windows; after the next one,
+ * how long after the previous window's start it begins (e.g. `1h 10m later`).
+ */
+function getRelativeText(kind: EntryKind, window: TimeWindow, now: number, previous: TimeWindow | null): string {
   switch (kind) {
     case 'past':
       return `ended ${formatDurationMinutes(now - window.end)} ago`
     case 'current':
       return `ends in ${formatDurationMinutes(window.end - now)}`
     case 'upcoming':
-      return `in ${formatDurationMinutes(window.start - now)}`
+      return previous === null
+        ? `in ${formatDurationDays(window.start - now)}`
+        : `${formatDurationDays(window.start - previous.start)} later`
   }
 }
 
@@ -162,6 +174,7 @@ function TimelineEntry({
   label,
   window,
   comparison,
+  relativeText,
   poppedHere,
   now,
   notPopped = false,
@@ -184,7 +197,7 @@ function TimelineEntry({
       <span className="timeline-local">
         {formatLocalTime(window.start)} – {formatLocalTime(window.end)}
       </span>
-      <span className="timeline-relative">{getRelativeText(kind, window, now)}</span>
+      <span className="timeline-relative">{relativeText}</span>
       {riskComparison !== null ? (
         <RiskBar window={window} comparison={riskComparison} now={kind === 'current' ? now : null} />
       ) : (
@@ -226,7 +239,8 @@ function TimelineEntry({
 }
 
 /**
- * The NM's last spawn-weather window, the current one (highlighted), and the next three. Each
+ * The NM's last spawn-weather window, the current one (highlighted), and the next three, with
+ * "Show more" adding three at a time up to 15 (back to three when the timeline is collapsed). Each
  * current or upcoming window is judged against the one before it: back-to-back windows less than
  * 2h apart can't both spawn the NM. Without better information, it assumes the NM popped in the
  * window before, which flags windows it may be blocked in if someone killed it unnoticed. A
@@ -235,7 +249,8 @@ function TimelineEntry({
  */
 export function ConditionTimeline({ id, nm, info, poppedAt, now }: ConditionTimelineProps) {
   const { notPoppedStarts, toggleNotPopped } = useNotPoppedWindows(nm)
-  const timeline = getConditionTimeline(info, now, PAST_FOR_COMPARISON, UPCOMING)
+  const [upcomingCount, setUpcomingCount] = useState(UPCOMING_STEP)
+  const timeline = getConditionTimeline(info, now, PAST_FOR_COMPARISON, upcomingCount)
   const condition = getConditionLabel(info)
   if (timeline === null || condition === null) {
     return null
@@ -281,7 +296,8 @@ export function ConditionTimeline({ id, nm, info, poppedAt, now }: ConditionTime
     return null
   }
 
-  const entry = (kind: EntryKind, label: EntryLabel, window: TimeWindow) => {
+  /** `previousUpcoming`: for upcoming windows after the next one, the upcoming window before it. */
+  const entry = (kind: EntryKind, label: EntryLabel, window: TimeWindow, previousUpcoming: TimeWindow | null = null) => {
     const index = sequence.indexOf(window)
     return (
       <TimelineEntry
@@ -290,6 +306,7 @@ export function ConditionTimeline({ id, nm, info, poppedAt, now }: ConditionTime
         label={label}
         window={window}
         comparison={kind === 'past' ? null : comparisonFor(index)}
+        relativeText={getRelativeText(kind, window, now, previousUpcoming)}
         poppedHere={index === popIndex ? popTime : null}
         now={now}
         notPopped={notPopped.has(window.start)}
@@ -313,8 +330,20 @@ export function ConditionTimeline({ id, nm, info, poppedAt, now }: ConditionTime
             <span className="timeline-none">No {condition} right now</span>
           </li>
         )}
-        {upcoming.map((window, index) => entry('upcoming', getStepLabel('upcoming', index + 1), window))}
+        {upcoming.map((window, index) =>
+          entry('upcoming', getStepLabel('upcoming', index + 1), window, upcoming[index - 1] ?? null),
+        )}
       </ol>
+      {/* Fewer windows than asked for means the search ran out, so there are no more to show. */}
+      {upcoming.length === upcomingCount && upcomingCount < UPCOMING_MAX && (
+        <button
+          type="button"
+          className="timeline-more"
+          onClick={() => setUpcomingCount((count) => Math.min(UPCOMING_MAX, count + UPCOMING_STEP))}
+        >
+          Show {Math.min(UPCOMING_STEP, UPCOMING_MAX - upcomingCount)} more
+        </button>
+      )}
     </div>
   )
 }
