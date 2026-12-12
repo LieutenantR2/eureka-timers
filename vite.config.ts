@@ -13,4 +13,19 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  server: {
+    proxy: {
+      // Tracker import (dev only): ffxiv-eureka.com's socket refuses connections whose Origin is
+      // another site, so the dev server relays them without one.
+      '/eureka-tracker-socket': {
+        target: 'wss://ffxiv-eureka.com',
+        ws: true,
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/eureka-tracker-socket/, '/socket'),
+        configure: (proxy) => {
+          proxy.on('proxyReqWs', (proxyReq) => proxyReq.removeHeader('origin'))
+        },
+      },
+    },
+  },
 })

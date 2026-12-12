@@ -1,6 +1,7 @@
-import { type MouseEvent, useEffect, useId, useRef, useState } from 'react'
+import { useState } from 'react'
 import { getNotoriousMonstersInLocation, NOTORIOUS_MONSTERS, type NotoriousMonster } from '../nms/index.ts'
 import { LOCATION_SHORT_LABELS, type Location } from '../weather/index.ts'
+import { Dialog } from './Dialog.tsx'
 
 interface RowFilterProps {
   hiddenNms: readonly NotoriousMonster[]
@@ -55,82 +56,68 @@ interface FilterDialogProps extends RowFilterProps {
  * outside.
  */
 function FilterDialog({ hiddenNms, onSetHidden, onShowAll, onClose }: FilterDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
   const hidden = new Set(hiddenNms)
 
-  useEffect(() => {
-    dialogRef.current?.showModal()
-  }, [])
-
-  const closeOnBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
-    if (event.target === dialogRef.current) {
-      onClose()
-    }
-  }
-
   return (
-    <dialog ref={dialogRef} className="filter-dialog" aria-labelledby={titleId} onClose={onClose} onClick={closeOnBackdrop}>
-      <div className="filter-body">
-        <h2 id={titleId} className="filter-title">
-          Show / hide NMs
-        </h2>
-        <p className="filter-hint">Hidden NMs are left out of the table. Their timers keep running.</p>
+    <Dialog
+      title="Show / hide NMs"
+      hint="Hidden NMs are left out of the table. Their timers keep running."
+      onClose={onClose}
+    >
 
-        {ZONES.map((location) => {
-          const nms = getNotoriousMonstersInLocation(location)
-          const shownCount = nms.filter((nm) => !hidden.has(nm)).length
-          const allShown = shownCount === nms.length
-          return (
-            <fieldset key={location} className="filter-zone">
-              <legend className="filter-zone-legend">
-                <label className="filter-option filter-zone-option">
-                  <input
-                    type="checkbox"
-                    checked={allShown}
-                    ref={(input) => {
-                      if (input !== null) {
-                        input.indeterminate = shownCount > 0 && !allShown
-                      }
-                    }}
-                    onChange={() => onSetHidden(nms, allShown)}
-                  />
-                  <span className="filter-zone-name">{LOCATION_SHORT_LABELS[location]}</span>
-                  <span className="filter-zone-count">
-                    {shownCount}/{nms.length} shown
-                  </span>
-                </label>
-              </legend>
-              <ul className="filter-nms">
-                {nms.map((nm) => {
-                  const info = NOTORIOUS_MONSTERS[nm]
-                  return (
-                    <li key={nm}>
-                      <label className="filter-option">
-                        <input type="checkbox" checked={!hidden.has(nm)} onChange={() => onSetHidden([nm], !hidden.has(nm))} />
-                        <span className="filter-nm-name">{info.shortName}</span>
-                        <span className="filter-nm-meta">
-                          {info.shortName !== info.name && `${info.name} · `}
-                          {info.rareDrops.join(', ')}
-                        </span>
-                      </label>
-                    </li>
-                  )
-                })}
-              </ul>
-            </fieldset>
-          )
-        })}
+      {ZONES.map((location) => {
+        const nms = getNotoriousMonstersInLocation(location)
+        const shownCount = nms.filter((nm) => !hidden.has(nm)).length
+        const allShown = shownCount === nms.length
+        return (
+          <fieldset key={location} className="filter-zone">
+            <legend className="filter-zone-legend">
+              <label className="filter-option filter-zone-option">
+                <input
+                  type="checkbox"
+                  checked={allShown}
+                  ref={(input) => {
+                    if (input !== null) {
+                      input.indeterminate = shownCount > 0 && !allShown
+                    }
+                  }}
+                  onChange={() => onSetHidden(nms, allShown)}
+                />
+                <span className="filter-zone-name">{LOCATION_SHORT_LABELS[location]}</span>
+                <span className="filter-zone-count">
+                  {shownCount}/{nms.length} shown
+                </span>
+              </label>
+            </legend>
+            <ul className="filter-nms">
+              {nms.map((nm) => {
+                const info = NOTORIOUS_MONSTERS[nm]
+                return (
+                  <li key={nm}>
+                    <label className="filter-option">
+                      <input type="checkbox" checked={!hidden.has(nm)} onChange={() => onSetHidden([nm], !hidden.has(nm))} />
+                      <span className="filter-nm-name">{info.shortName}</span>
+                      <span className="filter-nm-meta">
+                        {info.shortName !== info.name && `${info.name} · `}
+                        {info.rareDrops.join(', ')}
+                      </span>
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+          </fieldset>
+        )
+      })}
 
-        <div className="filter-actions">
-          <button type="button" className="btn" disabled={hiddenNms.length === 0} onClick={onShowAll}>
-            Show all
-          </button>
-          <button type="button" className="btn btn-pop" onClick={onClose}>
-            Done
-          </button>
-        </div>
+      <div className="dialog-actions">
+        <button type="button" className="btn" disabled={hiddenNms.length === 0} onClick={onShowAll}>
+          Show all
+        </button>
+        <button type="button" className="btn btn-pop" onClick={onClose}>
+          Done
+        </button>
       </div>
-    </dialog>
+    </Dialog>
   )
 }

@@ -1,5 +1,7 @@
+import { DataTransfer } from './components/DataTransfer.tsx'
 import { NmSection } from './components/NmSection.tsx'
 import { RowFilter } from './components/RowFilter.tsx'
+import { TrackerImport } from './components/TrackerImport.tsx'
 import { ZoneResetBar } from './components/ZoneResetBar.tsx'
 import { formatDuration, formatEorzeaTime } from './format.ts'
 import {
@@ -9,6 +11,7 @@ import {
   getNmStatus,
   getNotoriousMonstersInLocation,
   isNight,
+  type NotoriousMonster,
   useHiddenNms,
   usePopTimes,
 } from './nms/index.ts'
@@ -43,7 +46,22 @@ function App() {
           statuses={statuses}
           onResetZone={(location) => resetMany(getNotoriousMonstersInLocation(location))}
         />
-        <RowFilter hiddenNms={hiddenNms} onSetHidden={setHidden} onShowAll={showAll} />
+        <div className="toolbar-actions">
+          {/* Importing relies on the dev server relaying the tracker's socket, so it's local-only. */}
+          {import.meta.env.DEV && (
+            <TrackerImport
+              popTimes={popTimes}
+              now={now}
+              onImport={(times) => {
+                for (const [nm, poppedAt] of Object.entries(times)) {
+                  pop(Number(nm) as NotoriousMonster, poppedAt)
+                }
+              }}
+            />
+          )}
+          <DataTransfer />
+          <RowFilter hiddenNms={hiddenNms} onSetHidden={setHidden} onShowAll={showAll} />
+        </div>
       </div>
 
       {statuses.length === 0 && (
