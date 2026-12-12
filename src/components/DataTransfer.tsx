@@ -37,7 +37,7 @@ function describeBundle(bundle: DataBundle): string {
 /**
  * Export copies everything saved here to the clipboard (or shows it to copy by hand if the browser
  * won't allow that). Import takes pasted text, says what it holds, and after a confirmation
- * replaces everything saved here with it.
+ * merges it into what's saved here.
  */
 function TransferDialog({ onClose }: { onClose: () => void }) {
   const [copy, setCopy] = useState<CopyState>({ status: 'idle' })
@@ -108,8 +108,8 @@ function TransferDialog({ onClose }: { onClose: () => void }) {
           <ConfirmButton
             className="btn-reset"
             disabled={parsed?.ok !== true}
-            prompt="Replace everything saved here with the pasted data?"
-            confirmLabel="Replace"
+            prompt="Merge the pasted data into what's saved here?"
+            confirmLabel="Merge"
             onConfirm={() => {
               if (parsed?.ok) {
                 importData(parsed.bundle)
@@ -117,9 +117,9 @@ function TransferDialog({ onClose }: { onClose: () => void }) {
               }
             }}
           >
-            Replace my data
+            Merge into my data
           </ConfirmButton>
-          <span className="transfer-note">Overwrites everything saved here.</span>
+          <span className="transfer-note">Keeps what's only here; where both have a value, the pasted one wins.</span>
         </div>
       </section>
 

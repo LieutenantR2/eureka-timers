@@ -71,22 +71,42 @@ export function summarizeData({ data }: DataBundle): { popTimes: number; hiddenN
 }
 
 /**
- * Replaces everything the app has saved with `bundle`, and tells the open page so it updates
- * straight away. Values are checked as each part of the app reads them, so anything invalid falls
- * back to its default.
+ * Combines an imported value with the one saved here. Maps (e.g. POP times by NM) are merged entry
+ * by entry, lists (e.g. hidden NMs) keep the items of both, and anything else is replaced. Where
+ * both have an entry, the imported one wins.
+ */
+function mergeValue(saved: unknown, imported: unknown): unknown {
+  if (isRecord(saved) && isRecord(imported)) {
+    return { ...saved, ...imported }
+  }
+  if (Array.isArray(saved) && Array.isArray(imported)) {
+    const seen = new Set(saved.map((item) => JSON.stringify(item)))
+    return [...saved, ...imported.filter((item) => !seen.has(JSON.stringify(item)))]
+  }
+  return imported
+}
+
+function readSaved(key: string): unknown {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw === null ? undefined : JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Merges `bundle` into what the app has saved: anything only saved here is kept, anything only in
+ * the import is added, and where both have a value the imported one wins (see `mergeValue`). Tells
+ * the open page so it updates straight away. Values are checked as each part of the app reads
+ * them, so anything invalid falls back to its default.
  */
 export function importData({ data }: DataBundle): void {
-  const previousKeys = getStoredKeys()
-  for (const key of previousKeys) {
-    localStorage.removeItem(key)
-  }
-  const importedKeys = Object.entries(data).map(([name, value]) => {
+  for (const [name, value] of Object.entries(data)) {
     const key = STORAGE_PREFIX + name
-    localStorage.setItem(key, JSON.stringify(value))
-    return key
-  })
-  // Storage events normally only reach other tabs; sending them here makes this page re-read too.
-  for (const key of new Set([...previousKeys, ...importedKeys])) {
-    window.dispatchEvent(new StorageEvent('storage', { key, newValue: localStorage.getItem(key), storageArea: localStorage }))
+    const newValue = JSON.stringify(mergeValue(readSaved(key), value))
+    localStorage.setItem(key, newValue)
+    // Storage events normally only reach other tabs; sending them here makes this page re-read too.
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue, storageArea: localStorage }))
   }
 }
