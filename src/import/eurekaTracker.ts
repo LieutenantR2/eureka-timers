@@ -60,6 +60,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/**
+ * A tracker time in Unix milliseconds. Trackers store these as numbers or as strings of digits;
+ * a date string is accepted too. `null` if missing or unreadable.
+ */
+function parseTimestampMs(value: unknown): number | null {
+  const ms =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+        ? /^\d+$/.test(value.trim())
+          ? Number(value)
+          : Date.parse(value)
+        : NaN
+  return Number.isFinite(ms) && ms > 0 ? ms : null
+}
+
 /** Reads the tracker's `initial_payload` message. Throws if it isn't shaped as expected. */
 function parseSnapshot(id: string, payload: unknown): TrackerSnapshot {
   const data = isRecord(payload) ? payload.data : undefined
@@ -76,8 +92,8 @@ function parseSnapshot(id: string, payload: unknown): TrackerSnapshot {
 
   const poppedAt: TrackerSnapshot['poppedAt'] = {}
   for (const nm of Object.values(NotoriousMonster)) {
-    const ms = times[TRACKER_NM_IDS[nm]]
-    if (typeof ms === 'number' && Number.isFinite(ms) && ms > 0) {
+    const ms = parseTimestampMs(times[TRACKER_NM_IDS[nm]])
+    if (ms !== null) {
       poppedAt[nm] = Math.floor(ms / 1000)
     }
   }

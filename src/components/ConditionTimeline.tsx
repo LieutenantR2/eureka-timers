@@ -104,7 +104,7 @@ function getRiskText(window: TimeWindow, comparison: Comparison): string {
   if (comparison.kind === 'known') {
     return risk === 'partial'
       ? `Guaranteed spawnable from ${formatLocalTime(certainFrom)}`
-      : `Popped at ${formatLocalTime(comparison.poppedAt)}, so it can't be back in time`
+      : `Popped at ${formatLocalTime(comparison.poppedAt)}, so it can't be back in time unless the instance is reset`
   }
   const { phrase } = comparison
   if (risk === 'blocked') {
