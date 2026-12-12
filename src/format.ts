@@ -1,0 +1,53 @@
+import { getEztTimeFromSeconds } from './weather/index.ts'
+
+const pad = (value: number) => String(value).padStart(2, '0')
+
+/** A countdown such as `4:05` or `1:04:05`. Rounds up, so it reads `0:00` only once time is up. */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.ceil(seconds))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(secs)}` : `${minutes}:${pad(secs)}`
+}
+
+/**
+ * Parses a time typed as minutes (`25`) or minutes and seconds (`25:30`, `8:05`) into seconds.
+ * Returns `null` if the text isn't in either form.
+ */
+export function parseMinutesSeconds(text: string): number | null {
+  const match = /^\s*(\d{1,3})(?::(\d{1,2}))?\s*$/.exec(text)
+  if (match === null) {
+    return null
+  }
+  const minutes = Number(match[1])
+  const seconds = match[2] === undefined ? 0 : Number(match[2])
+  return seconds < 60 ? minutes * 60 + seconds : null
+}
+
+/** A duration to the nearest minute, such as `<1m`, `43m` or `2h 05m`. */
+export function formatDurationMinutes(seconds: number): string {
+  const totalMinutes = Math.round(Math.max(0, seconds) / 60)
+  if (totalMinutes < 1) {
+    return '<1m'
+  }
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  return hours > 0 ? `${hours}h ${pad(minutes)}m` : `${minutes}m`
+}
+
+/** Local wall-clock time of a Unix timestamp, e.g. `14:32`. */
+export function formatLocalTime(timestamp: number): string {
+  return new Date(timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
+/** Eorzea time of a Unix timestamp without the prefix, e.g. `19:00`. */
+export function formatEorzeaClock(timestamp: number): string {
+  const { hour, minute } = getEztTimeFromSeconds(timestamp)
+  return `${pad(hour)}:${pad(minute)}`
+}
+
+/** Eorzea time of a Unix timestamp, e.g. `ET 19:00`. */
+export function formatEorzeaTime(timestamp: number): string {
+  return `ET ${formatEorzeaClock(timestamp)}`
+}

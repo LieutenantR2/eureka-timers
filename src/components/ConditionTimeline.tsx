@@ -1,0 +1,320 @@
+import { formatDurationMinutes, formatLocalTime } from '../format.ts'
+import {
+  getConditionLabel,
+  getConditionTimeline,
+  getRespawnRisk,
+  NM_RESPAWN_IN_SECONDS,
+  type NotoriousMonster,
+  type NotoriousMonsterInfo,
+  type RespawnRisk,
+  type TimeWindow,
+  useNotPoppedWindows,
+} from '../nms/index.ts'
+
+/** Past windows shown in the list. */
+const VISIBLE_PAST = 1
+/** Past windows loaded, so ones marked "not popped" can be skipped when comparing. */
+const PAST_FOR_COMPARISON = 4
+const UPCOMING = 3
+/** How far a pop time may fall outside a window and still count as a pop in it, allowing for rough estimates. */
+const POP_MATCH_TOLERANCE_IN_SECONDS = 5 * 60
+
+interface ConditionTimelineProps {
+  id: string
+  nm: NotoriousMonster
+  info: NotoriousMonsterInfo
+  /** When the NM was last marked as popped, if it has been. */
+  poppedAt: number | null
+  now: number
+}
+
+type EntryKind = 'past' | 'current' | 'upcoming'
+
+/** The first column of an entry: a symbol plus what it means, for screen readers and tooltips. */
+interface EntryLabel {
+  symbol: string
+  description: string
+}
+
+/**
+ * What a window's spawnability is judged against: a recorded pop, or, without one, the assumption
+ * that the NM popped at some point in an earlier window.
+ */
+type Comparison =
+  | { kind: 'known'; poppedAt: number }
+  | {
+      kind: 'assumed'
+      /** When the NM could have popped. */
+      popRange: TimeWindow
+      /** How to refer to the earlier window in a sentence, e.g. `last Blizzards` or `in the 9:56 PM Blizzards`. */
+      phrase: string
+    }
+
+function getPopRange(comparison: Comparison): TimeWindow {
+  return comparison.kind === 'known' ? { start: comparison.poppedAt, end: comparison.poppedAt } : comparison.popRange
+}
+
+interface TimelineEntryProps {
+  kind: EntryKind
+  label: EntryLabel
+  window: TimeWindow
+  comparison: Comparison | null
+  /** The recorded pop time, if the NM popped in this window. */
+  poppedHere: number | null
+  now: number
+  /** For past windows: whether it's marked as not popped, and how to toggle that. */
+  notPopped?: boolean
+  onToggleNotPopped?: () => void
+}
+
+/** One arrow per step away from now: ↑ for the last window; ↓, ↓↓, ↓↓↓ for the next ones. */
+function getStepLabel(direction: 'past' | 'upcoming', distance: number): EntryLabel {
+  const symbol = (direction === 'past' ? '↑' : '↓').repeat(distance)
+  if (direction === 'past') {
+    return { symbol, description: distance === 1 ? 'Last window' : `${distance} windows ago` }
+  }
+  return { symbol, description: distance === 1 ? 'Next window' : `${distance} windows ahead` }
+}
+
+const NOW_LABEL: EntryLabel = { symbol: 'Now', description: 'Current window' }
+
+const RISK_BADGES: Record<RespawnRisk, string> = {
+  clear: 'Clear',
+  partial: 'At risk',
+  blocked: 'Blocked',
+}
+
+/** A known pop leaves no doubt: a window it cuts into still spawns the NM for certain, just later on. */
+function getVerdict(risk: RespawnRisk, comparison: Comparison): RespawnRisk {
+  return comparison.kind === 'known' && risk === 'partial' ? 'clear' : risk
+}
+
+/** Explains whether the earlier pop (recorded or assumed) stops the NM spawning in this window. */
+function getRiskText(window: TimeWindow, comparison: Comparison): string {
+  const { risk, certainFrom } = getRespawnRisk(window, getPopRange(comparison))
+  if (risk === 'clear') {
+    return 'Guaranteed spawnable'
+  }
+  if (comparison.kind === 'known') {
+    return risk === 'partial'
+      ? `Guaranteed spawnable from ${formatLocalTime(certainFrom)}`
+      : `Popped at ${formatLocalTime(comparison.poppedAt)}, so it can't be back in time`
+  }
+  const { phrase } = comparison
+  if (risk === 'blocked') {
+    return `If it popped ${phrase}, it can't be back in time`
+  }
+  return certainFrom < window.end
+    ? `If it popped ${phrase}, it's only sure to be back from ${formatLocalTime(certainFrom)}`
+    : `If it popped late ${phrase}, it may not be back in time`
+}
+
+function getRelativeText(kind: EntryKind, window: TimeWindow, now: number): string {
+  switch (kind) {
+    case 'past':
+      return `ended ${formatDurationMinutes(now - window.end)} ago`
+    case 'current':
+      return `ends in ${formatDurationMinutes(window.end - now)}`
+    case 'upcoming':
+      return `in ${formatDurationMinutes(window.start - now)}`
+  }
+}
+
+interface RiskBarProps {
+  window: TimeWindow
+  comparison: Comparison
+  /** Where "now" falls, for the window in progress. */
+  now: number | null
+}
+
+/**
+ * The window drawn from start to end, coloured by what the earlier pop means: red until it could
+ * be back at the earliest, orange while it depends on when it popped, green once it's back for
+ * certain. A recorded pop leaves no orange part.
+ */
+function RiskBar({ window, comparison, now }: RiskBarProps) {
+  const length = window.end - window.start
+  const percentOf = (t: number) => (Math.min(window.end, Math.max(window.start, t)) - window.start) / length * 100
+
+  const { earliestBack, certainFrom } = getRespawnRisk(window, getPopRange(comparison))
+  const blockedUntil = percentOf(earliestBack)
+  const partialUntil = percentOf(certainFrom)
+  const title = [
+    blockedUntil > 0 && `Blocked until ${formatLocalTime(Math.min(earliestBack, window.end))}`,
+    partialUntil > blockedUntil && `At risk until ${formatLocalTime(Math.min(certainFrom, window.end))}`,
+    partialUntil < 100 && `Clear from ${formatLocalTime(Math.max(certainFrom, window.start))}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  return (
+    <span className="risk-bar" title={title} aria-hidden="true">
+      <span className="risk-segment risk-blocked" style={{ width: `${blockedUntil}%` }} />
+      <span className="risk-segment risk-partial" style={{ width: `${partialUntil - blockedUntil}%` }} />
+      <span className="risk-segment risk-clear" style={{ width: `${100 - partialUntil}%` }} />
+      {now !== null && <span className="risk-now" style={{ left: `${percentOf(now)}%` }} />}
+    </span>
+  )
+}
+
+function TimelineEntry({
+  kind,
+  label,
+  window,
+  comparison,
+  poppedHere,
+  now,
+  notPopped = false,
+  onToggleNotPopped,
+}: TimelineEntryProps) {
+  // Spawnability only matters for windows that haven't finished yet, and not for the one it popped in.
+  const riskComparison = kind !== 'past' && poppedHere === null ? comparison : null
+  const risk =
+    riskComparison === null ? null : getVerdict(getRespawnRisk(window, getPopRange(riskComparison)).risk, riskComparison)
+
+  return (
+    <li className={`timeline-entry timeline-${kind} ${notPopped ? 'is-not-popped' : ''}`}>
+      <span
+        className={`timeline-label ${kind === 'current' ? '' : 'timeline-arrow'}`}
+        title={label.description}
+        aria-label={label.description}
+      >
+        {label.symbol}
+      </span>
+      <span className="timeline-local">
+        {formatLocalTime(window.start)} – {formatLocalTime(window.end)}
+      </span>
+      <span className="timeline-relative">{getRelativeText(kind, window, now)}</span>
+      {riskComparison !== null ? (
+        <RiskBar window={window} comparison={riskComparison} now={kind === 'current' ? now : null} />
+      ) : (
+        <span aria-hidden="true" />
+      )}
+      <span className="timeline-risk">
+        {poppedHere !== null ? (
+          <>
+            <span className="risk-badge risk-popped">Popped</span>
+            <span className="risk-text">Popped at {formatLocalTime(poppedHere)}</span>
+          </>
+        ) : (
+          riskComparison !== null &&
+          risk !== null && (
+            <>
+              <span className={`risk-badge risk-${risk}`}>{RISK_BADGES[risk]}</span>
+              <span className="risk-text">{getRiskText(window, riskComparison)}</span>
+            </>
+          )
+        )}
+        {onToggleNotPopped !== undefined && poppedHere === null && (
+          <button
+            type="button"
+            className={`not-popped-toggle ${notPopped ? 'is-active' : ''}`}
+            aria-pressed={notPopped}
+            title={
+              notPopped
+                ? 'Marked as not popped: later windows ignore it. Click to undo.'
+                : "Mark this window as not popped, so later windows don't count it"
+            }
+            onClick={onToggleNotPopped}
+          >
+            {notPopped ? '✓ Not popped' : 'Mark not popped'}
+          </button>
+        )}
+      </span>
+    </li>
+  )
+}
+
+/**
+ * The NM's last spawn-weather window, the current one (highlighted), and the next three. Each
+ * current or upcoming window is judged against the one before it: back-to-back windows less than
+ * 2h apart can't both spawn the NM. Without better information, it assumes the NM popped in the
+ * window before, which flags windows it may be blocked in if someone killed it unnoticed. A
+ * recorded pop in one of these windows replaces that guess with the actual respawn time. Past
+ * windows can be marked "not popped", so later windows are judged against the one before instead.
+ */
+export function ConditionTimeline({ id, nm, info, poppedAt, now }: ConditionTimelineProps) {
+  const { notPoppedStarts, toggleNotPopped } = useNotPoppedWindows(nm)
+  const timeline = getConditionTimeline(info, now, PAST_FOR_COMPARISON, UPCOMING)
+  const condition = getConditionLabel(info)
+  if (timeline === null || condition === null) {
+    return null
+  }
+  const { current, upcoming } = timeline
+  const past = timeline.past.slice(-VISIBLE_PAST)
+  const notPopped = new Set(notPoppedStarts)
+
+  // Every window in order, including hidden older ones, so each can be compared with the ones before it.
+  const sequence = [...timeline.past, current, ...upcoming].filter((window) => window !== null)
+  const popIndex =
+    poppedAt === null
+      ? -1
+      : sequence.findIndex(
+          ({ start, end }) =>
+            poppedAt >= start - POP_MATCH_TOLERANCE_IN_SECONDS && poppedAt <= end + POP_MATCH_TOLERANCE_IN_SECONDS,
+        )
+  const popTime = popIndex === -1 ? null : poppedAt
+  const respawnEnd = popTime === null ? null : popTime + NM_RESPAWN_IN_SECONDS
+
+  /**
+   * What the window at `index` is judged against: the recorded pop if it's the nearest, otherwise
+   * the latest earlier window the NM could have popped in. Windows marked not popped are skipped,
+   * and so are windows the recorded pop's respawn timer covers entirely; one it covers partly
+   * only counts from when the timer ends.
+   */
+  const comparisonFor = (index: number): Comparison | null => {
+    for (let i = index - 1; i >= 0; i--) {
+      if (i === popIndex && popTime !== null) {
+        return { kind: 'known', poppedAt: popTime }
+      }
+      const earlier = sequence[i]
+      if (notPopped.has(earlier.start)) {
+        continue
+      }
+      const start = respawnEnd !== null && i > popIndex ? Math.max(earlier.start, respawnEnd) : earlier.start
+      if (start >= earlier.end) {
+        continue
+      }
+      const phrase = i === index - 1 ? `last ${condition}` : `in the ${formatLocalTime(earlier.start)} ${condition}`
+      return { kind: 'assumed', popRange: { start, end: earlier.end }, phrase }
+    }
+    return null
+  }
+
+  const entry = (kind: EntryKind, label: EntryLabel, window: TimeWindow) => {
+    const index = sequence.indexOf(window)
+    return (
+      <TimelineEntry
+        key={window.start}
+        kind={kind}
+        label={label}
+        window={window}
+        comparison={kind === 'past' ? null : comparisonFor(index)}
+        poppedHere={index === popIndex ? popTime : null}
+        now={now}
+        notPopped={notPopped.has(window.start)}
+        onToggleNotPopped={kind === 'past' ? () => toggleNotPopped(window.start) : undefined}
+      />
+    )
+  }
+
+  return (
+    <div className="timeline" id={id}>
+      <div className="timeline-title">Recent and upcoming {condition}</div>
+      <ol className="timeline-list">
+        {past.map((window, index) => entry('past', getStepLabel('past', past.length - index), window))}
+        {current !== null ? (
+          entry('current', NOW_LABEL, current)
+        ) : (
+          <li className="timeline-entry timeline-now">
+            <span className="timeline-label" title={NOW_LABEL.description} aria-label={NOW_LABEL.description}>
+              {NOW_LABEL.symbol}
+            </span>
+            <span className="timeline-none">No {condition} right now</span>
+          </li>
+        )}
+        {upcoming.map((window, index) => entry('upcoming', getStepLabel('upcoming', index + 1), window))}
+      </ol>
+    </div>
+  )
+}
