@@ -1,6 +1,7 @@
 import { DataTransfer } from './components/DataTransfer.tsx'
 import { NmSection } from './components/NmSection.tsx'
 import { RowFilter } from './components/RowFilter.tsx'
+import { SoundControls } from './components/SoundControls.tsx'
 import { TrackerImport } from './components/TrackerImport.tsx'
 import { ZoneResetBar } from './components/ZoneResetBar.tsx'
 import { formatDuration, formatEorzeaTime } from './format.ts'
@@ -16,6 +17,7 @@ import {
   usePopTimes,
 } from './nms/index.ts'
 import { useNow } from './useNow.ts'
+import { useSoundAlerts } from './useSoundAlerts.ts'
 import './App.css'
 
 function App() {
@@ -27,6 +29,7 @@ function App() {
     .map((nm) => getNmStatus(nm, now, popTimes[nm] ?? null))
     .sort(compareNmStatus)
   const night = isNight(now)
+  const sound = useSoundAlerts(statuses, now)
 
   return (
     <main className="app">
@@ -38,6 +41,7 @@ function App() {
             {night ? '☾ Night' : '☀ Day'} · {night ? 'day' : 'night'} in{' '}
             {formatDuration(getNextDayNightChange(now) - now)}
           </span>
+          <SoundControls sound={sound} />
         </div>
       </header>
 
@@ -82,6 +86,10 @@ function App() {
         onPop={pop}
         onReset={reset}
       />
+
+      <footer className="app-footer">
+        FINAL FANTASY is a registered trademark of Square Enix Holdings Co., Ltd. &copy; SQUARE ENIX
+      </footer>
     </main>
   )
 }

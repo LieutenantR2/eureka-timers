@@ -81,7 +81,7 @@ export const NOTORIOUS_MONSTERS: Record<NotoriousMonster, NotoriousMonsterInfo> 
   },
   [NotoriousMonster.MOLECH]: {
     name: 'Molech',
-    shortName: 'Molech',
+    shortName: 'Mole',
     location: Location.EUREKA_HYDATOS,
     level: 52,
     element: 'ice',
@@ -91,7 +91,7 @@ export const NOTORIOUS_MONSTERS: Record<NotoriousMonster, NotoriousMonsterInfo> 
   },
   [NotoriousMonster.KING_GOLDEMAR]: {
     name: 'King Goldemar',
-    shortName: 'King Goldemar',
+    shortName: 'Golde',
     location: Location.EUREKA_HYDATOS,
     level: 56,
     element: 'lightning',

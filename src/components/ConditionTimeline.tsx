@@ -71,6 +71,11 @@ interface TimelineEntryProps {
   /** For past windows: whether it's marked as not popped, and how to toggle that. */
   notPopped?: boolean
   onToggleNotPopped?: () => void
+  /**
+   * What `comparison` would be without the recorded pop, in case the instance was reset after it
+   * and the NM popped again unnoticed. Shown when its verdict differs.
+   */
+  resetComparison?: Comparison | null
 }
 
 /** ↑ for past windows and ↓ for upcoming ones; the description says how many steps away it is. */
@@ -179,11 +184,14 @@ function TimelineEntry({
   now,
   notPopped = false,
   onToggleNotPopped,
+  resetComparison = null,
 }: TimelineEntryProps) {
   // Spawnability only matters for windows that haven't finished yet, and not for the one it popped in.
   const riskComparison = kind !== 'past' && poppedHere === null ? comparison : null
-  const risk =
-    riskComparison === null ? null : getVerdict(getRespawnRisk(window, getPopRange(riskComparison)).risk, riskComparison)
+  const verdictFor = (c: Comparison) => getVerdict(getRespawnRisk(window, getPopRange(c)).risk, c)
+  const risk = riskComparison === null ? null : verdictFor(riskComparison)
+  const resetRisk = riskComparison === null || resetComparison === null ? null : verdictFor(resetComparison)
+  const showReset = resetComparison !== null && resetRisk !== null && resetRisk !== risk
 
   return (
     <li className={`timeline-entry timeline-${kind} ${notPopped ? 'is-not-popped' : ''}`}>
@@ -234,6 +242,21 @@ function TimelineEntry({
           </button>
         )}
       </span>
+      {showReset && (
+        <>
+          <span
+            className="timeline-reset-label"
+            title="If the instance was reset after the recorded pop, it may have popped again since"
+          >
+            Instance reset?
+          </span>
+          <RiskBar window={window} comparison={resetComparison} now={kind === 'current' ? now : null} />
+          <span className="timeline-risk timeline-reset-risk">
+            <span className={`risk-badge risk-${resetRisk}`}>{RISK_BADGES[resetRisk]}</span>
+            <span className="risk-text">{getRiskText(window, resetComparison)}</span>
+          </span>
+        </>
+      )}
     </li>
   )
 }
@@ -244,7 +267,8 @@ function TimelineEntry({
  * current or upcoming window is judged against the one before it: back-to-back windows less than
  * 2h apart can't both spawn the NM. Without better information, it assumes the NM popped in the
  * window before, which flags windows it may be blocked in if someone killed it unnoticed. A
- * recorded pop in one of these windows replaces that guess with the actual respawn time. Past
+ * recorded pop in one of these windows replaces that guess with the actual respawn time; where
+ * ignoring it would change the verdict, an "Instance reset?" line shows that verdict too. Past
  * windows can be marked "not popped", so later windows are judged against the one before instead.
  */
 export function ConditionTimeline({ id, nm, info, poppedAt, now }: ConditionTimelineProps) {
@@ -275,18 +299,20 @@ export function ConditionTimeline({ id, nm, info, poppedAt, now }: ConditionTime
    * What the window at `index` is judged against: the recorded pop if it's the nearest, otherwise
    * the latest earlier window the NM could have popped in. Windows marked not popped are skipped,
    * and so are windows the recorded pop's respawn timer covers entirely; one it covers partly
-   * only counts from when the timer ends.
+   * only counts from when the timer ends. Without `usePop`, the recorded pop is ignored, as if the
+   * instance had been reset since.
    */
-  const comparisonFor = (index: number): Comparison | null => {
+  const comparisonFor = (index: number, usePop = true): Comparison | null => {
     for (let i = index - 1; i >= 0; i--) {
-      if (i === popIndex && popTime !== null) {
+      if (usePop && i === popIndex && popTime !== null) {
         return { kind: 'known', poppedAt: popTime }
       }
       const earlier = sequence[i]
       if (notPopped.has(earlier.start)) {
         continue
       }
-      const start = respawnEnd !== null && i > popIndex ? Math.max(earlier.start, respawnEnd) : earlier.start
+      const start =
+        usePop && respawnEnd !== null && i > popIndex ? Math.max(earlier.start, respawnEnd) : earlier.start
       if (start >= earlier.end) {
         continue
       }
@@ -311,6 +337,7 @@ export function ConditionTimeline({ id, nm, info, poppedAt, now }: ConditionTime
         now={now}
         notPopped={notPopped.has(window.start)}
         onToggleNotPopped={kind === 'past' ? () => toggleNotPopped(window.start) : undefined}
+        resetComparison={kind === 'past' || popIndex === -1 ? null : comparisonFor(index, false)}
       />
     )
   }

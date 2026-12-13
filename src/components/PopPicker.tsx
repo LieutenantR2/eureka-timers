@@ -1,10 +1,23 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
-import { formatDuration, formatLocalTime, parseMinutesSeconds } from '../format.ts'
+import {
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
+import { formatDuration, formatLocalTime } from '../format.ts'
 import { NM_FIGHT_DURATION_IN_SECONDS, NM_RESPAWN_IN_SECONDS } from '../nms/index.ts'
 import { nowInSeconds } from '../weather/index.ts'
 
-/** How much the − / + buttons and arrow keys change the time left. */
-const STEP_SECONDS = 60
+/** How long a ▲ / ▼ button is held before it starts repeating, and how often it repeats after that. */
+const HOLD_DELAY_IN_MS = 400
+const HOLD_REPEAT_IN_MS = 80
+
+/** The fight timer's length in whole minutes (30). */
+const MAX_MINUTES_LEFT = NM_FIGHT_DURATION_IN_SECONDS / 60
 
 /** Ways to say when the NM popped: time left on its fight timer, or how long ago. */
 type PickerTab = 'timeLeft' | 'timeAgo'
@@ -49,21 +62,170 @@ function handleFieldKeys(event: KeyboardEvent<HTMLInputElement>, onConfirm: () =
 }
 
 /**
+ * Pointer handlers for a step button: one step on press, then, if it's still held after a short
+ * delay, a step every `HOLD_REPEAT_IN_MS` until it's released or the pointer leaves it. Keyboard or
+ * assistive-technology activation (a click with no pointer press) steps once.
+ */
+function useHoldToRepeat(onStep: (direction: 1 | -1) => void) {
+  // The latest `onStep`, so repeats build on the value the previous step rendered.
+  const onStepRef = useRef(onStep)
+  useEffect(() => {
+    onStepRef.current = onStep
+  })
+
+  const timer = useRef<number | null>(null)
+  const stop = () => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current)
+      clearInterval(timer.current)
+      timer.current = null
+    }
+  }
+  useEffect(() => stop, [])
+
+  return (direction: 1 | -1) => ({
+    onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0) {
+        return
+      }
+      stop()
+      onStepRef.current(direction)
+      timer.current = window.setTimeout(() => {
+        timer.current = window.setInterval(() => onStepRef.current(direction), HOLD_REPEAT_IN_MS)
+      }, HOLD_DELAY_IN_MS)
+    },
+    onPointerUp: stop,
+    onPointerLeave: stop,
+    onPointerCancel: stop,
+    onClick: (event: ReactMouseEvent<HTMLButtonElement>) => {
+      if (event.detail === 0) {
+        onStepRef.current(direction)
+      }
+    },
+    onContextMenu: (event: ReactMouseEvent<HTMLButtonElement>) => event.preventDefault(),
+  })
+}
+
+interface TimeFieldProps {
+  id: string
+  /** For screen readers, e.g. "Minutes left". */
+  label: string
+  /** Shown under the field, e.g. "min". */
+  unit: string
+  /** What one step is, for the ▲ / ▼ buttons' labels, e.g. "1 minute". */
+  stepName: string
+  /** Which side of the box the ▲ / ▼ buttons go on: outside the `XX : XX`, so the time reads as one. */
+  stepperSide: 'left' | 'right'
+  value: string
+  invalid: boolean
+  autoFocus?: boolean
+  inputRef?: RefObject<HTMLInputElement | null>
+  /** Typing ":" here moves to this field, as when typing a time like 25:30. */
+  nextField?: RefObject<HTMLInputElement | null>
+  onChange: (text: string) => void
+  onStep: (direction: 1 | -1) => void
+  onConfirm: () => void
+}
+
+/**
+ * A two-digit number box with its unit underneath, and ▲ / ▼ buttons stacked on one side that
+ * keep stepping while held. The buttons are left out of the Tab order so Tab goes straight from
+ * one field to the next; ↑ / ↓ step from the keyboard.
+ */
+function TimeField({
+  id,
+  label,
+  unit,
+  stepName,
+  stepperSide,
+  value,
+  invalid,
+  autoFocus = false,
+  inputRef,
+  nextField,
+  onChange,
+  onStep,
+  onConfirm,
+}: TimeFieldProps) {
+  const holdToStep = useHoldToRepeat(onStep)
+  const steppers = (
+    <div className="time-steppers">
+      <button
+        type="button"
+        className="btn btn-step"
+        tabIndex={-1}
+        {...holdToStep(1)}
+        aria-label={`${stepName} more`}
+      >
+        ▲
+      </button>
+      <button
+        type="button"
+        className="btn btn-step"
+        tabIndex={-1}
+        {...holdToStep(-1)}
+        aria-label={`${stepName} less`}
+      >
+        ▼
+      </button>
+    </div>
+  )
+
+  return (
+    <div className="time-field">
+      {stepperSide === 'left' && steppers}
+      <div className="time-field-value">
+        <input
+          id={id}
+          ref={inputRef}
+          className="pop-picker-input time-field-input"
+          value={value}
+          inputMode="numeric"
+          maxLength={2}
+          autoComplete="off"
+          spellCheck={false}
+          aria-label={label}
+          aria-invalid={invalid}
+          autoFocus={autoFocus}
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === ':' && nextField?.current) {
+              event.preventDefault()
+              nextField.current.focus()
+              return
+            }
+            handleFieldKeys(event, onConfirm, onStep)
+          }}
+        />
+        <span className="time-field-unit" aria-hidden="true">
+          {unit}
+        </span>
+      </div>
+      {stepperSide === 'right' && steppers}
+    </div>
+  )
+}
+
+/**
  * Asks when the NM popped, in one of two ways: the time left on its 30-minute fight timer (what
- * the game shows), or how long ago in hours and minutes (handy when you heard it from someone
- * else). Always opens on the time-left tab.
+ * the game shows), as minutes and seconds with ▲ / ▼ beside each; or how long ago in hours and
+ * minutes (handy when you heard it from someone else). Always opens on the time-left tab.
  */
 export function PopPicker({ name, now, onConfirm, onClose }: PopPickerProps) {
   const [tab, setTab] = useState<PickerTab>('timeLeft')
-  const [timeLeftText, setTimeLeftText] = useState(() => formatDuration(NM_FIGHT_DURATION_IN_SECONDS))
+  const [minutesLeftText, setMinutesLeftText] = useState(String(MAX_MINUTES_LEFT))
+  const [secondsLeftText, setSecondsLeftText] = useState('00')
+  const secondsLeftRef = useRef<HTMLInputElement>(null)
   const [hoursText, setHoursText] = useState('0')
   const [minutesText, setMinutesText] = useState('0')
   const containerRef = useRef<HTMLDivElement>(null)
   const idPrefix = useId()
 
-  const parsedTimeLeft = parseMinutesSeconds(timeLeftText)
-  const timeLeft =
-    parsedTimeLeft !== null && parsedTimeLeft <= NM_FIGHT_DURATION_IN_SECONDS ? parsedTimeLeft : null
+  const minutesLeft = parseWholeNumber(minutesLeftText, MAX_MINUTES_LEFT)
+  const secondsLeft = parseWholeNumber(secondsLeftText, 59)
+  const typedTimeLeft = minutesLeft === null || secondsLeft === null ? null : minutesLeft * 60 + secondsLeft
+  const timeLeft = typedTimeLeft !== null && typedTimeLeft <= NM_FIGHT_DURATION_IN_SECONDS ? typedTimeLeft : null
   const hours = parseWholeNumber(hoursText, 23)
   const minutes = parseWholeNumber(minutesText, 59)
 
@@ -98,8 +260,12 @@ export function PopPicker({ name, now, onConfirm, onClose }: PopPickerProps) {
     }
   }, [onClose])
 
+  /** Changes the time left by `delta` seconds, carrying between minutes and seconds (25:00 − 1s = 24:59). */
   const adjustTimeLeft = (delta: number) => {
-    setTimeLeftText(formatDuration(clampTimeLeft((timeLeft ?? NM_FIGHT_DURATION_IN_SECONDS) + delta)))
+    const current = (minutesLeft ?? 0) * 60 + (secondsLeft ?? 0)
+    const next = clampTimeLeft(current + delta)
+    setMinutesLeftText(String(Math.floor(next / 60)))
+    setSecondsLeftText(String(next % 60).padStart(2, '0'))
   }
 
   const stepNumber = (value: number | null, direction: 1 | -1, max: number) =>
@@ -113,7 +279,7 @@ export function PopPicker({ name, now, onConfirm, onClose }: PopPickerProps) {
 
   const invalidHint =
     tab === 'timeLeft'
-      ? 'Type minutes (25) or minutes:seconds (25:30), up to 30:00'
+      ? 'Minutes 0-30 and seconds 0-59, up to 30:00'
       : 'Hours 0-23 and minutes 0-59'
 
   return (
@@ -138,39 +304,38 @@ export function PopPicker({ name, now, onConfirm, onClose }: PopPickerProps) {
       <div role="tabpanel" id={`${idPrefix}-panel`} aria-labelledby={`${idPrefix}-tab-${tab}`}>
         {tab === 'timeLeft' ? (
           <>
-            <label className="pop-picker-title" htmlFor={`${idPrefix}-time-left`}>
-              Time left on {name}
-            </label>
-            <div className="pop-picker-field">
-              <button
-                type="button"
-                className="btn btn-step"
-                onClick={() => adjustTimeLeft(-STEP_SECONDS)}
-                aria-label="1 minute less"
-              >
-                −
-              </button>
-              <input
-                id={`${idPrefix}-time-left`}
-                className="pop-picker-input"
-                value={timeLeftText}
-                inputMode="numeric"
-                autoComplete="off"
-                spellCheck={false}
-                aria-invalid={timeLeft === null}
+            <div className="pop-picker-title">Time left on {name}</div>
+            <div className="pop-picker-time">
+              <TimeField
+                id={`${idPrefix}-minutes-left`}
+                label="Minutes left"
+                unit="min"
+                stepName="1 minute"
+                stepperSide="left"
+                value={minutesLeftText}
+                invalid={minutesLeft === null || timeLeft === null}
                 autoFocus
-                onFocus={(event) => event.target.select()}
-                onChange={(event) => setTimeLeftText(event.target.value)}
-                onKeyDown={(event) => handleFieldKeys(event, confirm, (direction) => adjustTimeLeft(direction * STEP_SECONDS))}
+                nextField={secondsLeftRef}
+                onChange={setMinutesLeftText}
+                onStep={(direction) => adjustTimeLeft(direction * 60)}
+                onConfirm={confirm}
               />
-              <button
-                type="button"
-                className="btn btn-step"
-                onClick={() => adjustTimeLeft(STEP_SECONDS)}
-                aria-label="1 minute more"
-              >
-                +
-              </button>
+              <span className="pop-picker-colon" aria-hidden="true">
+                :
+              </span>
+              <TimeField
+                id={`${idPrefix}-seconds-left`}
+                label="Seconds left"
+                unit="sec"
+                stepName="1 second"
+                stepperSide="right"
+                value={secondsLeftText}
+                invalid={secondsLeft === null || timeLeft === null}
+                inputRef={secondsLeftRef}
+                onChange={setSecondsLeftText}
+                onStep={adjustTimeLeft}
+                onConfirm={confirm}
+              />
             </div>
           </>
         ) : (

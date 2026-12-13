@@ -11,20 +11,6 @@ export function formatDuration(seconds: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(secs)}` : `${minutes}:${pad(secs)}`
 }
 
-/**
- * Parses a time typed as minutes (`25`) or minutes and seconds (`25:30`, `8:05`) into seconds.
- * Returns `null` if the text isn't in either form.
- */
-export function parseMinutesSeconds(text: string): number | null {
-  const match = /^\s*(\d{1,3})(?::(\d{1,2}))?\s*$/.exec(text)
-  if (match === null) {
-    return null
-  }
-  const minutes = Number(match[1])
-  const seconds = match[2] === undefined ? 0 : Number(match[2])
-  return seconds < 60 ? minutes * 60 + seconds : null
-}
-
 /** A duration to the nearest minute, such as `<1m`, `43m` or `2h 05m`. */
 export function formatDurationMinutes(seconds: number): string {
   const totalMinutes = Math.round(Math.max(0, seconds) / 60)

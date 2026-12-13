@@ -4,6 +4,17 @@
   padding: 24px 20px 48px;
 }
 
+/* Footer */
+
+.app-footer {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
 /* Header */
 
 .app-header {
@@ -34,6 +45,66 @@
 }
 
 .clock-cycle {
+  color: var(--text-muted);
+}
+
+.sound-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: center;
+}
+
+.btn.btn-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.sound-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sound-volume input {
+  width: 90px;
+  accent-color: var(--up);
+  cursor: pointer;
+}
+
+.sound-volume-value {
+  min-width: 3ch;
+  font-size: 0.75rem;
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hidden on screen, still read by screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.btn.btn-sound.is-on {
+  border-color: var(--up);
+  color: var(--up);
+}
+
+.btn.btn-sound.is-blocked {
+  border-style: dashed;
+}
+
+.sound-hint {
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--text-muted);
 }
 
@@ -772,6 +843,19 @@
   color: var(--text);
 }
 
+.timeline-reset-label {
+  grid-column: 2 / 4;
+  justify-self: end;
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--text-muted);
+  cursor: help;
+}
+
+.timeline-reset-risk {
+  opacity: 0.85;
+}
+
 /* Sections */
 
 .nm-timer {
@@ -885,6 +969,68 @@
   display: flex;
   align-items: stretch;
   gap: 6px;
+}
+
+.pop-picker-time {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* The colon sits level with the two number boxes. */
+.pop-picker-colon {
+  height: 42px;
+  font: 700 1.4rem/42px var(--mono);
+  color: var(--text-muted);
+}
+
+.time-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.time-field-value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.pop-picker-input.time-field-input {
+  flex: none;
+  width: 52px;
+  height: 42px;
+  padding: 0 2px;
+}
+
+.time-field-unit {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ▲ above ▼, together as tall as the number box. */
+.time-steppers {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 42px;
+}
+
+.time-steppers .btn.btn-step {
+  flex: 1;
+  width: 28px;
+  font-size: 0.6rem;
+  line-height: 1;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.btn.btn-step {
+  width: 30px;
 }
 
 .btn.btn-step {
@@ -1111,6 +1257,12 @@
 
   .timeline-risk {
     grid-column: 2 / -1;
+  }
+
+  .timeline-reset-label {
+    grid-column: 2 / -1;
+    justify-self: start;
+    margin-top: 4px;
   }
 
   .nm-zone {
