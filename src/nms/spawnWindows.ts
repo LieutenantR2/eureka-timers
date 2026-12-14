@@ -47,9 +47,15 @@ export interface NmStatus {
   /**
    * 0-1, how far through the current phase the NM is; 1 means the phase is over. While closed: how
    * far along the wait for the next window is. While open: how much of the window has passed
-   * (always 1 for a window with no end).
+   * (always 1 for a window with no end). A wait that began with a pop runs from the pop to the
+   * window, through the respawn timer and any wait for the conditions after it.
    */
   progress: number
+  /**
+   * 0-1, where in `progress` the respawn timer ends, when the wait shown is the timer followed by a
+   * wait for the conditions. `null` otherwise.
+   */
+  respawnMark: number | null
 }
 
 export function isNight(timestamp: number): boolean {
@@ -271,16 +277,27 @@ export function getNmStatus(nm: NotoriousMonster, now: number, poppedAt: number 
       poppedAt,
       blockedBy: null,
       progress: end === Infinity ? 1 : clamp01((now - start) / (end - start)),
+      respawnMark: null,
     }
   }
 
-  // Closed since the later of the pop and the end of the last condition window.
+  // The wait began with the pop if the NM hasn't been able to spawn since: the respawn timer is
+  // still running, or the conditions haven't been met since it ended.
+  const waitingSincePop =
+    poppedAt !== null &&
+    respawnEnd !== null &&
+    (respawnAt !== null || (findNextConditionWindow(info, respawnEnd)?.start ?? Infinity) > now)
+  // Otherwise closed since the later of the pop and the end of the last condition window.
   const conditionsClosedSince = conditional && !areConditionsMet(info, now) ? findConditionRunStart(info, now) : null
-  const closedSince = Math.max(poppedAt ?? -Infinity, conditionsClosedSince ?? -Infinity)
-  const progress =
+  const closedSince = waitingSincePop
+    ? poppedAt
+    : Math.max(poppedAt ?? -Infinity, conditionsClosedSince ?? -Infinity)
+  const fractionOfWait = (t: number) =>
     conditionWindow === null || closedSince === -Infinity
       ? 0
-      : clamp01((now - closedSince) / (conditionWindow.start - closedSince))
+      : clamp01((t - closedSince) / (conditionWindow.start - closedSince))
+  const respawnMark =
+    waitingSincePop && conditionWindow !== null && respawnEnd < conditionWindow.start ? fractionOfWait(respawnEnd) : null
 
   return {
     nm,
@@ -290,7 +307,8 @@ export function getNmStatus(nm: NotoriousMonster, now: number, poppedAt: number 
     respawnAt,
     poppedAt,
     blockedBy: respawnAt !== null ? 'respawn' : getConditionBlocker(info, now),
-    progress,
+    progress: fractionOfWait(now),
+    respawnMark,
   }
 }
 

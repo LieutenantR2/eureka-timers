@@ -2,7 +2,6 @@ import { type FormEvent, useId, useState } from 'react'
 import { formatDurationMinutes, formatLocalTime } from '../format.ts'
 import { fetchTrackerSnapshot, parseTrackerId, type TrackerSnapshot } from '../import/eurekaTracker.ts'
 import { getNotoriousMonstersInLocation, NOTORIOUS_MONSTERS, type NotoriousMonster, type PopTimes } from '../nms/index.ts'
-import { type StoredStateParser, useStoredState } from '../useStoredState.ts'
 import { LOCATION_LABELS } from '../weather/index.ts'
 import { Dialog } from './Dialog.tsx'
 
@@ -26,8 +25,6 @@ export function TrackerImport({ popTimes, now, onImport }: TrackerImportProps) {
   )
 }
 
-const parseString: StoredStateParser<string> = (value) => (typeof value === 'string' ? value : undefined)
-
 type FetchState =
   | { status: 'idle' }
   | { status: 'loading' }
@@ -49,7 +46,7 @@ function describeTime(time: number | undefined, now: number): string {
  */
 function ImportDialog({ popTimes, now, onImport, onClose }: ImportDialogProps) {
   const inputId = useId()
-  const [input, setInput] = useStoredState('eureka-timers.trackerId', '', parseString)
+  const [input, setInput] = useState('')
   const [state, setState] = useState<FetchState>({ status: 'idle' })
   const [selected, setSelected] = useState<ReadonlySet<NotoriousMonster>>(new Set())
 

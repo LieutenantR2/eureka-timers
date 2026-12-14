@@ -23,7 +23,6 @@ export function NmSection({ title, statuses, now, onPop, onReset }: NmSectionPro
         <span>Condition</span>
         <span>{title === 'Open' ? 'Open' : 'Opens'}</span>
         <span>Window</span>
-        <span>Zone</span>
         <span />
       </div>
       <div className="nm-rows">

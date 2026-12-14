@@ -48,3 +48,27 @@ export function formatEorzeaClock(timestamp: number): string {
 export function formatEorzeaTime(timestamp: number): string {
   return `ET ${formatEorzeaClock(timestamp)}`
 }
+
+/** How long ago, in the largest whole unit, e.g. `just now`, `1 minute ago` or `3 days ago`. */
+export function formatTimeAgo(seconds: number): string {
+  const units: [name: string, seconds: number][] = [
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+  ]
+  for (const [name, length] of units) {
+    const count = Math.floor(seconds / length)
+    if (count >= 1) {
+      return `${count} ${name}${count === 1 ? '' : 's'} ago`
+    }
+  }
+  return 'just now'
+}
+
+/** Local date and time of a Unix timestamp, e.g. `12/10/2026 @ 5:59 AM`. */
+export function formatLocalDateTime(timestamp: number): string {
+  const date = new Date(timestamp * 1000)
+  const day = date.toLocaleDateString([], { year: 'numeric', month: 'numeric', day: 'numeric' })
+  const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return `${day} @ ${time}`
+}

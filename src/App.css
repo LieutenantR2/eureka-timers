@@ -498,7 +498,7 @@
 .nm-header,
 .nm-row {
   display: grid;
-  grid-template-columns: minmax(190px, 1.5fr) 120px 110px minmax(220px, 3fr) 130px 140px;
+  grid-template-columns: minmax(190px, 1.5fr) 120px 110px minmax(220px, 3fr) 140px;
   align-items: center;
   gap: 12px;
 }
@@ -512,10 +512,6 @@
 }
 
 .nm-header span:nth-child(3) {
-  text-align: right;
-}
-
-.nm-header span:nth-child(5) {
   text-align: right;
 }
 
@@ -879,11 +875,6 @@
   color: var(--text-muted);
 }
 
-.nm-zone {
-  font-size: 0.9rem;
-  text-align: right;
-}
-
 .nm-actions {
   display: flex;
   justify-content: flex-end;
@@ -1119,20 +1110,83 @@
   background: linear-gradient(to bottom, #8e95a5, #636a7a);
 }
 
-.bar-label,
+/* In a wait that continues for the spawn conditions after the respawn timer, the timer's part of the track is tinted. */
+.bar-respawn-part {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(231, 163, 92, 0.18);
+}
+
 .bar-percent {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
   font-size: 0.78rem;
-  font-weight: 600;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   white-space: nowrap;
 }
 
-.bar-label {
-  left: 12px;
+/* Marks over the bar (a skull for the pop, an arrow where the respawn timer ends), each with a tooltip. */
+.nm-bar {
+  position: relative;
+}
+
+.respawn-mark {
+  position: absolute;
+  top: 13px;
+  display: flex;
+  padding: 0 4px;
+  transform: translateX(-50%);
+  cursor: help;
+}
+
+.respawn-mark svg {
+  fill: #fff;
+  stroke: #000;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.respawn-mark .hover-tooltip {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.popped-mark {
+  position: absolute;
+  top: 4px;
+  left: 9px;
+  display: flex;
+  color: #fff;
+  cursor: help;
+}
+
+.popped-mark svg {
+  fill: currentColor;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+
+.hover-tooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -6px;
+  z-index: 20;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.92);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.popped-mark:hover .hover-tooltip,
+.respawn-mark:hover .hover-tooltip {
+  visibility: visible;
 }
 
 .bar-percent {
@@ -1210,8 +1264,7 @@
     grid-template-areas:
       'name actions'
       'bar bar'
-      'conditions timer'
-      'zone zone';
+      'conditions timer';
     row-gap: 6px;
   }
 
@@ -1263,12 +1316,5 @@
     grid-column: 2 / -1;
     justify-self: start;
     margin-top: 4px;
-  }
-
-  .nm-zone {
-    grid-area: zone;
-    text-align: left;
-    font-size: 0.8rem;
-    color: var(--text-muted);
   }
 }

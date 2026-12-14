@@ -1,10 +1,12 @@
 import { useId } from 'react'
 import { formatDuration, formatLocalTime } from '../format.ts'
-import { getConditionBlocker, getConditionLabel, type NmStatus } from '../nms/index.ts'
+import { getConditionBlocker, getConditionLabel, NM_RESPAWN_IN_SECONDS, type NmStatus } from '../nms/index.ts'
 import { parseBoolean, useStoredState } from '../useStoredState.ts'
-import { LOCATION_SHORT_LABELS, WEATHER_LABELS } from '../weather/index.ts'
+import { WEATHER_LABELS } from '../weather/index.ts'
 import { ConditionTimeline } from './ConditionTimeline.tsx'
 import { PopControl } from './PopControl.tsx'
+import { PoppedMark } from './PoppedMark.tsx'
+import { RespawnMark } from './RespawnMark.tsx'
 
 interface NmRowProps {
   status: NmStatus
@@ -18,7 +20,7 @@ function isConditionPendingAfterRespawn({ window, respawnAt }: NmStatus): boolea
   return window !== null && respawnAt !== null && window.start > respawnAt
 }
 
-/** Text inside the progress bar describing what the NM is waiting for. */
+/** What the progress bar shows, for screen readers; on screen its colour says it. */
 function getBarLabel(status: NmStatus): string {
   const { info, isOpen, window, blockedBy } = status
   if (isOpen) {
@@ -46,7 +48,7 @@ function getBarTone({ isOpen, window, blockedBy }: NmStatus): string {
 }
 
 export function NmRow({ status, now, onPop, onReset }: NmRowProps) {
-  const { info, isOpen, window, respawnAt, progress } = status
+  const { info, isOpen, window, respawnAt, poppedAt, progress, respawnMark } = status
   const [expanded, setExpanded] = useStoredState(`eureka-timers.expanded.${status.nm}`, false, parseBoolean)
   const timelineId = useId()
   const percent = Math.floor(progress * 100)
@@ -119,17 +121,22 @@ export function NmRow({ status, now, onPop, onReset }: NmRowProps) {
           aria-valuemax={100}
           aria-valuenow={percent}
           aria-label={`${info.name} window`}
+          aria-valuetext={isUpIndefinitely ? getBarLabel(status) : `${getBarLabel(status)}, ${percent}%`}
         >
+          {respawnMark !== null && (
+            <span className="bar-respawn-part" style={{ width: `${respawnMark * 100}%` }} aria-hidden="true" />
+          )}
           <div className="bar-fill" style={{ width: `${progress * 100}%` }} />
-          <span className="bar-label">{getBarLabel(status)}</span>
           {!isUpIndefinitely && <span className="bar-percent">{percent}%</span>}
         </div>
+        {poppedAt !== null && <PoppedMark poppedAt={poppedAt} now={now} />}
+        {respawnMark !== null && poppedAt !== null && (
+          <RespawnMark respawnEnd={poppedAt + NM_RESPAWN_IN_SECONDS} position={respawnMark} now={now} />
+        )}
         {respawnAt !== null && isConditionPendingAfterRespawn(status) && (
           <div className="respawn-note">Respawn timer ends in {formatDuration(respawnAt - now)}</div>
         )}
       </div>
-
-      <div className="nm-zone">{LOCATION_SHORT_LABELS[info.location]}</div>
 
       <div className="nm-actions">
         <PopControl
