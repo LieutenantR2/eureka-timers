@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { formatDuration, formatLocalTime } from '../format.ts'
+import { formatDuration, formatLocalDateTime, formatLocalTime } from '../format.ts'
 import { getConditionBlocker, getConditionLabel, NM_RESPAWN_IN_SECONDS, type NmStatus } from '../nms/index.ts'
 import { parseBoolean, useStoredState } from '../useStoredState.ts'
 import { WEATHER_LABELS } from '../weather/index.ts'
@@ -103,7 +103,16 @@ export function NmRow({ status, now, onPop, onReset }: NmRowProps) {
         ) : isOpen ? (
           <>
             <span className="timer-main">{isUpIndefinitely ? 'Open' : `For ${formatDuration(window.end - now)}`}</span>
-            {!isUpIndefinitely && <span className="timer-sub">until {formatLocalTime(window.end)}</span>}
+            {!isUpIndefinitely ? (
+              <span className="timer-sub">until {formatLocalTime(window.end)}</span>
+            ) : (
+              // How long it's been up, when that's known: since the respawn timer ended.
+              Number.isFinite(window.start) && (
+                <span className="timer-sub" title={`Since ${formatLocalDateTime(window.start)}`}>
+                  for {formatDuration(now - window.start)}
+                </span>
+              )
+            )}
           </>
         ) : (
           <>
