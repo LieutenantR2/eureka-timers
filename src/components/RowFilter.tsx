@@ -98,8 +98,9 @@ function FilterDialog({ hiddenNms, onSetHidden, onShowAll, onClose }: FilterDial
                       <input type="checkbox" checked={!hidden.has(nm)} onChange={() => onSetHidden([nm], !hidden.has(nm))} />
                       <span className="filter-nm-name">{info.shortName}</span>
                       <span className="filter-nm-meta">
-                        {info.shortName !== info.name && `${info.name} · `}
-                        {info.rareDrops.join(', ')}
+                        {[info.shortName !== info.name && info.name, info.rareDrops.join(', ')]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </span>
                     </label>
                   </li>

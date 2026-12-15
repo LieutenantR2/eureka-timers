@@ -15,6 +15,9 @@ const TRACKER_NM_IDS: Record<NotoriousMonster, string> = {
   [NotoriousMonster.MOLECH]: '57',
   [NotoriousMonster.KING_GOLDEMAR]: '61',
   [NotoriousMonster.CETO]: '64',
+  [NotoriousMonster.PAZUZU]: '20',
+  [NotoriousMonster.LOUHI]: '37',
+  [NotoriousMonster.PENTHESILEA]: '54',
 }
 
 /** ffxiv-eureka.com's zone ids. */

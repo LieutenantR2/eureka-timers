@@ -25,6 +25,7 @@ export interface NotoriousMonsterInfo {
   /** The weather the NM needs in order to spawn, or `null` if it can spawn in any weather. */
   spawnWeather: Weather | null
   triggerMob: TriggerMob
+  /** Empty for an NM tracked for its spawn conditions rather than a rare drop. */
   rareDrops: readonly string[]
 }
 
@@ -109,6 +110,36 @@ export const NOTORIOUS_MONSTERS: Record<NotoriousMonster, NotoriousMonsterInfo> 
     triggerMob: { name: 'Hydatos Delphyne', nightOnly: false },
     rareDrops: ["Ceto's Claw"],
   },
+  [NotoriousMonster.PAZUZU]: {
+    name: 'Pazuzu',
+    shortName: 'Paz',
+    location: Location.EUREKA_ANEMOS,
+    level: 20,
+    element: 'wind',
+    spawnWeather: Weather.GALES,
+    triggerMob: { name: 'Shadow Wraith', nightOnly: true },
+    rareDrops: [],
+  },
+  [NotoriousMonster.LOUHI]: {
+    name: 'Louhi',
+    shortName: 'Louhi',
+    location: Location.EUREKA_PAGOS,
+    level: 35,
+    element: 'ice',
+    spawnWeather: null,
+    triggerMob: { name: 'Val Corpse', nightOnly: true },
+    rareDrops: [],
+  },
+  [NotoriousMonster.PENTHESILEA]: {
+    name: 'Penthesilea',
+    shortName: 'Penny',
+    location: Location.EUREKA_PYROS,
+    level: 50,
+    element: 'fire',
+    spawnWeather: Weather.HEATWAVES,
+    triggerMob: { name: 'Val Bloodglider', nightOnly: false },
+    rareDrops: [],
+  },
 }
 
 /** The tracked NMs in `location`, in level order. */
@@ -118,10 +149,11 @@ export function getNotoriousMonstersInLocation(location: Location): NotoriousMon
     .sort((a, b) => NOTORIOUS_MONSTERS[a].level - NOTORIOUS_MONSTERS[b].level)
 }
 
-/** Name of the NM's spawn condition, e.g. `Blizzards` or `Night`; `null` if it has none. */
+/** Name of the NM's spawn condition, e.g. `Blizzards`, `Night` or `Gales at night`; `null` if it has none. */
 export function getConditionLabel(info: NotoriousMonsterInfo): string | null {
   if (info.spawnWeather !== null) {
-    return WEATHER_LABELS[info.spawnWeather]
+    const weather = WEATHER_LABELS[info.spawnWeather]
+    return info.triggerMob.nightOnly ? `${weather} at night` : weather
   }
   return info.triggerMob.nightOnly ? 'Night' : null
 }

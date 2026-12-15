@@ -66,7 +66,8 @@ export function NmRow({ status, now, onPop, onReset }: NmRowProps) {
           {info.shortName !== info.name && <span className="nm-full">{info.name}</span>}
         </div>
         <div className="nm-meta">
-          Lv {info.level} · {info.rareDrops.join(', ')}
+          Lv {info.level}
+          {info.rareDrops.length > 0 && ` · ${info.rareDrops.join(', ')}`}
         </div>
       </div>
 
@@ -82,7 +83,8 @@ export function NmRow({ status, now, onPop, onReset }: NmRowProps) {
             title={`Spawns only in ${conditionLabel}. Click for recent and upcoming ${conditionLabel}.`}
             onClick={() => setExpanded((value) => !value)}
           >
-            {conditionLabel}
+            {info.triggerMob.nightOnly && '☾ '}
+            {info.spawnWeather === null ? conditionLabel : WEATHER_LABELS[info.spawnWeather]}
             <span className="chip-chevron" aria-hidden="true">
               {expanded ? '▴' : '▾'}
             </span>
