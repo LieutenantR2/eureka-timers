@@ -660,7 +660,7 @@
 
 .timeline-entry {
   display: grid;
-  grid-template-columns: 40px 150px 110px 140px 1fr;
+  grid-template-columns: 40px 150px 80px 110px 140px 1fr;
   align-items: center;
   gap: 12px;
   padding: 4px 8px;
@@ -829,7 +829,23 @@
   outline-offset: 2px;
 }
 
+.timeline-length {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.timeline-length-icon {
+  margin-right: 4px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .is-not-popped .timeline-local,
+.is-not-popped .timeline-length,
 .is-not-popped .timeline-relative {
   text-decoration: line-through;
   text-decoration-color: var(--text-muted);
@@ -840,7 +856,7 @@
 }
 
 .timeline-reset-label {
-  grid-column: 2 / 4;
+  grid-column: 2 / 5;
   justify-self: end;
   font-size: 0.75rem;
   font-style: italic;
@@ -1289,23 +1305,38 @@
   }
 
   .timeline-entry {
-    grid-template-columns: 40px 1fr auto;
+    grid-template-columns: 40px 1fr 110px;
     row-gap: 0;
   }
 
+  /* Time range and when on the first line; the bar and how long the window lasts on the second. */
   .timeline-local {
     grid-column: 2;
+    grid-row: 1;
   }
 
   .timeline-relative {
     grid-column: 3;
     grid-row: 1;
     text-align: right;
+    white-space: nowrap;
+  }
+
+  .timeline-length {
+    grid-column: 3;
+    grid-row: 2;
+    font-size: 0.75rem;
+    text-align: right;
   }
 
   .risk-bar {
     grid-column: 2 / -1;
     margin: 3px 0 2px;
+  }
+
+  .timeline-main-bar {
+    grid-column: 2;
+    grid-row: 2;
   }
 
   .timeline-risk {

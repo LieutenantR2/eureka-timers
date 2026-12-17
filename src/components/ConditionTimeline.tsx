@@ -142,6 +142,7 @@ interface RiskBarProps {
   comparison: Comparison
   /** Where "now" falls, for the window in progress. */
   now: number | null
+  className?: string
 }
 
 /**
@@ -149,7 +150,7 @@ interface RiskBarProps {
  * be back at the earliest, orange while it depends on when it popped, green once it's back for
  * certain. A recorded pop leaves no orange part.
  */
-function RiskBar({ window, comparison, now }: RiskBarProps) {
+function RiskBar({ window, comparison, now, className = '' }: RiskBarProps) {
   const length = window.end - window.start
   const percentOf = (t: number) => (Math.min(window.end, Math.max(window.start, t)) - window.start) / length * 100
 
@@ -165,7 +166,7 @@ function RiskBar({ window, comparison, now }: RiskBarProps) {
     .join(' · ')
 
   return (
-    <span className="risk-bar" title={title} aria-hidden="true">
+    <span className={`risk-bar ${className}`} title={title} aria-hidden="true">
       <span className="risk-segment risk-blocked" style={{ width: `${blockedUntil}%` }} />
       <span className="risk-segment risk-partial" style={{ width: `${partialUntil - blockedUntil}%` }} />
       <span className="risk-segment risk-clear" style={{ width: `${100 - partialUntil}%` }} />
@@ -205,9 +206,26 @@ function TimelineEntry({
       <span className="timeline-local">
         {formatLocalTime(window.start)} – {formatLocalTime(window.end)}
       </span>
+      <span className="timeline-length">
+        {Number.isFinite(window.end) && (
+          <span title="How long the window lasts">
+            <svg className="timeline-length-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.5" />
+              <path d="M8 4.2V8l2.6 1.6" />
+            </svg>
+            <span className="visually-hidden">lasts </span>
+            {formatDurationMinutes(window.end - window.start)}
+          </span>
+        )}
+      </span>
       <span className="timeline-relative">{relativeText}</span>
       {riskComparison !== null ? (
-        <RiskBar window={window} comparison={riskComparison} now={kind === 'current' ? now : null} />
+        <RiskBar
+          window={window}
+          comparison={riskComparison}
+          now={kind === 'current' ? now : null}
+          className="timeline-main-bar"
+        />
       ) : (
         <span aria-hidden="true" />
       )}
