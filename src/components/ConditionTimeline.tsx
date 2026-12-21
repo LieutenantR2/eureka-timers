@@ -13,9 +13,9 @@ import {
 } from '../nms/index.ts'
 
 /** Past windows shown in the list. */
-const VISIBLE_PAST = 1
+const VISIBLE_PAST = 2
 /** Past windows loaded, so ones marked "not popped" can be skipped when comparing. */
-const PAST_FOR_COMPARISON = 4
+const PAST_FOR_COMPARISON = 5
 /** Upcoming windows shown at first, and how many more each "Show more" adds. */
 const UPCOMING_STEP = 3
 /** The most upcoming windows "Show more" goes up to. */
@@ -68,7 +68,10 @@ interface TimelineEntryProps {
   /** The recorded pop time, if the NM popped in this window. */
   poppedHere: number | null
   now: number
-  /** For past windows: whether it's marked as not popped, and how to toggle that. */
+  /**
+   * For past windows and the one in progress: whether it's marked as not popped (for the one in
+   * progress, "blocked": it can't or won't pop this time), and how to toggle that.
+   */
   notPopped?: boolean
   onToggleNotPopped?: () => void
   /**
@@ -195,7 +198,7 @@ function TimelineEntry({
   const showReset = resetComparison !== null && resetRisk !== null && resetRisk !== risk
 
   return (
-    <li className={`timeline-entry timeline-${kind} ${notPopped ? 'is-not-popped' : ''}`}>
+    <li className={`timeline-entry timeline-${kind} ${notPopped && kind === 'past' ? 'is-not-popped' : ''}`}>
       <span
         className={`timeline-label ${kind === 'current' ? '' : 'timeline-arrow'}`}
         title={label.description}
@@ -250,13 +253,23 @@ function TimelineEntry({
             className={`not-popped-toggle ${notPopped ? 'is-active' : ''}`}
             aria-pressed={notPopped}
             title={
-              notPopped
-                ? 'Marked as not popped: later windows ignore it. Click to undo.'
-                : "Mark this window as not popped, so later windows don't count it"
+              kind === 'current'
+                ? notPopped
+                  ? 'Marked as blocked: later windows ignore this one, and it shows as not popped once it ends. Click to undo.'
+                  : "Mark this window as blocked (it won't pop this time), so later windows don't count it"
+                : notPopped
+                  ? 'Marked as not popped: later windows ignore it. Click to undo.'
+                  : "Mark this window as not popped, so later windows don't count it"
             }
             onClick={onToggleNotPopped}
           >
-            {notPopped ? '✓ Not popped' : 'Mark not popped'}
+            {kind === 'current'
+              ? notPopped
+                ? '✓ Blocked'
+                : 'Mark blocked'
+              : notPopped
+                ? '✓ Not popped'
+                : 'Mark not popped'}
           </button>
         )}
       </span>
@@ -280,14 +293,15 @@ function TimelineEntry({
 }
 
 /**
- * The NM's last spawn-weather window, the current one (highlighted), and the next three, with
+ * The NM's last two spawn-weather windows, the current one (highlighted), and the next three, with
  * "Show more" adding three at a time up to 15 (back to three when the timeline is collapsed). Each
  * current or upcoming window is judged against the one before it: back-to-back windows less than
  * 2h apart can't both spawn the NM. Without better information, it assumes the NM popped in the
  * window before, which flags windows it may be blocked in if someone killed it unnoticed. A
  * recorded pop in one of these windows replaces that guess with the actual respawn time; where
  * ignoring it would change the verdict, an "Instance reset?" line shows that verdict too. Past
- * windows can be marked "not popped", so later windows are judged against the one before instead.
+ * windows can be marked "not popped", and the one in progress "blocked" (the same mark, shown as
+ * not popped once it ends), so later windows are judged against the one before instead.
  */
 export function ConditionTimeline({ id, nm, info, poppedAt, now }: ConditionTimelineProps) {
   const { notPoppedStarts, toggleNotPopped } = useNotPoppedWindows(nm)
@@ -354,7 +368,7 @@ export function ConditionTimeline({ id, nm, info, poppedAt, now }: ConditionTime
         poppedHere={index === popIndex ? popTime : null}
         now={now}
         notPopped={notPopped.has(window.start)}
-        onToggleNotPopped={kind === 'past' ? () => toggleNotPopped(window.start) : undefined}
+        onToggleNotPopped={kind !== 'upcoming' ? () => toggleNotPopped(window.start) : undefined}
         resetComparison={kind === 'past' || popIndex === -1 ? null : comparisonFor(index, false)}
       />
     )
