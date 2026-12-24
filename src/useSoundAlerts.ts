@@ -76,10 +76,12 @@ function getNewAlert(previous: AlertState, current: AlertState): AlertSound | nu
  * Sound alerts, switched on and off by the user (saved in localStorage). While on, one sound plays
  * when a window of `statuses` comes within 5 minutes of opening, and another when it opens. What's
  * already the case when sound is switched on (or the page loads, or an NM is un-hidden) makes no
- * sound. Several at once play one sound.
+ * sound. Several at once play one sound. While `available` is false (e.g. on a phone), sound stays
+ * off whatever the saved setting.
  */
-export function useSoundAlerts(statuses: readonly NmStatus[], now: number): SoundAlerts {
-  const [enabled, setEnabled] = useStoredState('eureka-timers.soundAlerts', false, parseBoolean)
+export function useSoundAlerts(statuses: readonly NmStatus[], now: number, available = true): SoundAlerts {
+  const [savedEnabled, setEnabled] = useStoredState('eureka-timers.soundAlerts', false, parseBoolean)
+  const enabled = savedEnabled && available
   const [volume, setStoredVolume] = useStoredState('eureka-timers.soundVolume', DEFAULT_VOLUME, parseVolume)
   const audioBlocked = useSyncExternalStore(subscribeAudio, isAudioBlocked)
   /** The state at the last check; `null` until the first check while on. */

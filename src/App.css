@@ -1210,18 +1210,20 @@
   z-index: 20;
   padding: 4px 10px;
   border-radius: 4px;
+  width: max-content;
+  max-width: min(320px, 80vw);
   font-size: 0.8rem;
-  white-space: nowrap;
   color: #fff;
   background: rgba(0, 0, 0, 0.92);
   pointer-events: none;
-  visibility: hidden;
+  /* Left out of the layout until shown, so a tooltip near the edge doesn't widen the page. */
+  display: none;
 }
 
 .popped-mark:hover .hover-tooltip,
 .respawn-mark:hover .hover-tooltip,
 .missed-window:hover .hover-tooltip {
-  visibility: visible;
+  display: block;
 }
 
 .bar-percent {
@@ -1324,19 +1326,35 @@
     grid-area: timer;
   }
 
+  /*
+   * Timeline on narrow screens: a slim label column; the time range and when on the first line;
+   * the bar, how long the window lasts and the verdict badge on the second. Explanations and the
+   * row buttons are left out.
+   */
   .timeline-entry {
-    grid-template-columns: 40px 1fr 110px;
-    row-gap: 0;
+    grid-template-columns: 24px 1fr auto auto;
+    column-gap: 8px;
+    row-gap: 2px;
+    padding: 4px 6px;
   }
 
-  /* Time range and when on the first line; the bar and how long the window lasts on the second. */
+  .timeline-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .timeline-current .timeline-label,
+  .timeline-now .timeline-label {
+    font-size: 0.7rem;
+  }
+
   .timeline-local {
     grid-column: 2;
     grid-row: 1;
   }
 
   .timeline-relative {
-    grid-column: 3;
+    grid-column: 3 / 5;
     grid-row: 1;
     text-align: right;
     white-space: nowrap;
@@ -1346,12 +1364,10 @@
     grid-column: 3;
     grid-row: 2;
     font-size: 0.75rem;
-    text-align: right;
   }
 
   .risk-bar {
-    grid-column: 2 / -1;
-    margin: 3px 0 2px;
+    margin: 0;
   }
 
   .timeline-main-bar {
@@ -1360,12 +1376,29 @@
   }
 
   .timeline-risk {
-    grid-column: 2 / -1;
+    grid-column: 4;
+    grid-row: 2;
   }
 
   .timeline-reset-label {
     grid-column: 2 / -1;
+    grid-row: 3;
     justify-self: start;
-    margin-top: 4px;
+    margin-top: 2px;
+  }
+
+  .timeline-entry > .risk-bar:not(.timeline-main-bar) {
+    grid-column: 2 / 4;
+    grid-row: 4;
+  }
+
+  .timeline-reset-risk {
+    grid-row: 4;
+  }
+
+  .timeline .risk-text,
+  .timeline .not-popped-toggle,
+  .timeline-more {
+    display: none;
   }
 }
