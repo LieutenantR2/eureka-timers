@@ -1099,14 +1099,14 @@
   height: 22px;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 8px;
   background: #1b1d23;
 }
 
+/* Square on the right, so the edge shows exactly where it's up to; the bar clips the left corners. */
 .bar-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: inherit;
   transition: width 1s linear;
 }
 

@@ -1,7 +1,7 @@
 import { formatLocalTime } from '../format.ts'
 import type { MissedWindow as MissedWindowInfo } from '../nms/index.ts'
 
-const END_INSET_PX = 4
+const END_INSET_PX = 2
 
 interface MissedWindowProps {
   window: MissedWindowInfo
