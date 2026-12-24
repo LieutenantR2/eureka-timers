@@ -56,6 +56,18 @@ export interface NmStatus {
    * wait for the conditions. `null` otherwise.
    */
   respawnMark: number | null
+  /** Spawn-condition windows that open and close during the respawn timer, within the wait shown. */
+  missedWindows: MissedWindow[]
+}
+
+/** A condition window the respawn timer covers, and where it falls along the progress bar. */
+export interface MissedWindow {
+  /** Unix seconds; the start is no earlier than the pop. */
+  start: number
+  end: number
+  /** 0-1, where along `progress` it starts and ends. */
+  from: number
+  to: number
 }
 
 export function isNight(timestamp: number): boolean {
@@ -278,6 +290,7 @@ export function getNmStatus(nm: NotoriousMonster, now: number, poppedAt: number 
       blockedBy: null,
       progress: end === Infinity ? 1 : clamp01((now - start) / (end - start)),
       respawnMark: null,
+      missedWindows: [],
     }
   }
 
@@ -299,6 +312,23 @@ export function getNmStatus(nm: NotoriousMonster, now: number, poppedAt: number 
   const respawnMark =
     waitingSincePop && conditionWindow !== null && respawnEnd < conditionWindow.start ? fractionOfWait(respawnEnd) : null
 
+  // Condition windows from the pop until the respawn timer ends (or the next window it can spawn in).
+  const missedWindows: MissedWindow[] = []
+  if (waitingSincePop && conditional && conditionWindow !== null) {
+    const until = Math.min(respawnEnd, conditionWindow.start)
+    let from = poppedAt
+    while (from < until) {
+      const next = findNextConditionWindow(info, from)
+      if (next === null || next.start >= until) {
+        break
+      }
+      const start = Math.max(next.start, poppedAt)
+      const end = Math.min(next.end, until)
+      missedWindows.push({ start, end, from: fractionOfWait(start), to: fractionOfWait(end) })
+      from = next.end
+    }
+  }
+
   return {
     nm,
     info,
@@ -309,6 +339,7 @@ export function getNmStatus(nm: NotoriousMonster, now: number, poppedAt: number 
     blockedBy: respawnAt !== null ? 'respawn' : getConditionBlocker(info, now),
     progress: fractionOfWait(now),
     respawnMark,
+    missedWindows,
   }
 }
 

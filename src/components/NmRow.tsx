@@ -5,6 +5,7 @@ import { parseBoolean, useStoredState } from '../useStoredState.ts'
 import { WEATHER_LABELS } from '../weather/index.ts'
 import { ConditionTimeline } from './ConditionTimeline.tsx'
 import { PopControl } from './PopControl.tsx'
+import { MissedWindow } from './MissedWindow.tsx'
 import { PoppedMark } from './PoppedMark.tsx'
 import { RespawnMark } from './RespawnMark.tsx'
 
@@ -48,7 +49,7 @@ function getBarTone({ isOpen, window, blockedBy }: NmStatus): string {
 }
 
 export function NmRow({ status, now, onPop, onReset }: NmRowProps) {
-  const { info, isOpen, window, respawnAt, poppedAt, progress, respawnMark } = status
+  const { info, isOpen, window, respawnAt, poppedAt, progress, respawnMark, missedWindows } = status
   const [expanded, setExpanded] = useStoredState(`eureka-timers.expanded.${status.nm}`, false, parseBoolean)
   const timelineId = useId()
   const percent = Math.floor(progress * 100)
@@ -140,6 +141,8 @@ export function NmRow({ status, now, onPop, onReset }: NmRowProps) {
           <div className="bar-fill" style={{ width: `${progress * 100}%` }} />
           {!isUpIndefinitely && <span className="bar-percent">{percent}%</span>}
         </div>
+        {conditionLabel !== null &&
+          missedWindows.map((missed) => <MissedWindow key={missed.start} window={missed} condition={conditionLabel} />)}
         {poppedAt !== null && <PoppedMark poppedAt={poppedAt} now={now} />}
         {respawnMark !== null && poppedAt !== null && (
           <RespawnMark respawnEnd={poppedAt + NM_RESPAWN_IN_SECONDS} position={respawnMark} now={now} />
